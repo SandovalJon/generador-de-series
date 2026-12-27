@@ -56,7 +56,7 @@ body.bloqueado .wrap{visibility:hidden}
 <ul id="lista"></ul>
 </div>
 <div class="toast" id="toast">Copiado</div>
-<div style="position:fixed;right:10px;bottom:8px;font:12px/1.4 system-ui,sans-serif;color:#8b93a7;opacity:.85;z-index:50">v1.2.4</div>
+<div style="position:fixed;right:10px;bottom:8px;font:12px/1.4 system-ui,sans-serif;color:#8b93a7;opacity:.85;z-index:50">v1.2.5</div>
 <script>
 (function(){
   var K_SET = 'series_usadas_v1', K_CNT = 'series_contador_v1';
@@ -139,9 +139,9 @@ body.bloqueado .wrap{visibility:hidden}
 <h1>🔒 Acceso privado</h1>
 <p>Esta página es solo para su dueño. Entra con tu cuenta de Google.</p>
 <button id="entrar" type="button">Entrar con Google</button>
-<button id="entrarPopup" type="button" style="background:transparent;color:#9aa3bd;border:1px solid #2a3050;margin-top:8px;font-size:13px;font-weight:500">Entrar con ventana emergente</button>
+<button id="entrarPopup" type="button" style="background:transparent;color:#9aa3bd;border:1px solid #2a3050;margin-top:8px;font-size:13px;font-weight:500">Entrar con redirección (respaldo)</button>
 <div class="err" id="gateErr"></div>
-<div style="color:#5b6480;font-size:11px;margin-top:10px">v1.2.4</div>
+<div style="color:#5b6480;font-size:11px;margin-top:10px">v1.2.5</div>
 </div></div>
 <button id="salir" type="button">Salir</button>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
@@ -181,18 +181,20 @@ body.bloqueado .wrap{visibility:hidden}
     err.textContent = "";
     var prov = new firebase.auth.GoogleAuthProvider();
     prov.setCustomParameters({prompt: 'select_account'});
-    auth.signInWithRedirect(prov).catch(function(e){
-      err.textContent = "No se pudo entrar (" + (e && e.code ? e.code : 'error') + "). Intenta de nuevo.";
+    auth.signInWithPopup(prov).catch(function(e){
+      if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment' || e.code === 'auth/cancelled-popup-request')) {
+        auth.signInWithRedirect(prov);
+      } else if (e && e.code !== 'auth/popup-closed-by-user') {
+        err.textContent = "La ventana devolvio un error (" + (e.code || 'error') + ").";
+      }
     });
   });
   document.getElementById('entrarPopup').addEventListener('click', function(){
     err.textContent = "";
     var prov = new firebase.auth.GoogleAuthProvider();
     prov.setCustomParameters({prompt: 'select_account'});
-    auth.signInWithPopup(prov).catch(function(e){
-      if (e && e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') {
-        err.textContent = "La ventana devolvio un error (" + (e.code || 'error') + ").";
-      }
+    auth.signInWithRedirect(prov).catch(function(e){
+      err.textContent = "No se pudo entrar (" + (e && e.code ? e.code : 'error') + "). Intenta de nuevo.";
     });
   });
   salir.addEventListener('click', function(){ auth.signOut(); });
