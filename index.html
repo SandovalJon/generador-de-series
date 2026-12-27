@@ -44,7 +44,7 @@ body.bloqueado .wrap{visibility:hidden}
 <body>
 <div class="wrap">
 <h1>Generador de Números de Serie</h1>
-<p class="sub">Formato <span class="fmt">00009-2104910780a</span> · una por toque, sin repetir: la página recuerda las que ya salieron en este navegador.</p>
+<p class="sub">Formato <span class="fmt">00009-2104910780a</span> · una por toque, sin repetir: las usadas se guardan en tu cuenta y se sincronizan en todos tus navegadores.</p>
 <div id="actual"><div class="lbl">Última generada</div><div id="serie" class="vacio">— — — — —</div></div>
 <button id="generar" type="button">Generar una</button>
 <div class="fila">
@@ -54,10 +54,11 @@ body.bloqueado .wrap{visibility:hidden}
 <button id="borrar" type="button">Borrar historial</button>
 </div>
 <p class="contador" id="contador">Usadas: 0</p>
+<p class="contador" id="nube">☁️ Esperando acceso…</p>
 <ul id="lista"></ul>
 </div>
 <div class="toast" id="toast">Copiado</div>
-<div style="position:fixed;right:10px;bottom:8px;font:12px/1.4 system-ui,sans-serif;color:#8b93a7;opacity:.85;z-index:50">v1.2.7</div>
+<div style="position:fixed;right:10px;bottom:8px;font:12px/1.4 system-ui,sans-serif;color:#8b93a7;opacity:.85;z-index:50">v1.2.8</div>
 <script>
 (function(){
   var K_SET = 'series_usadas_v1', K_CNT = 'series_contador_v1';
@@ -66,29 +67,58 @@ body.bloqueado .wrap{visibility:hidden}
   var set = new Set(usadas);
   var contador = parseInt(localStorage.getItem(K_CNT) || '9', 10);
   if (isNaN(contador)) contador = 9;
+  var nube = null; // se llena cuando Firebase confirma el acceso
   var $ = function(id){ return document.getElementById(id); };
-  var serieEl = $('serie'), listaEl = $('lista'), contEl = $('contador'), toast = $('toast');
+  var serieEl = $('serie'), listaEl = $('lista'), contEl = $('contador'), toast = $('toast'), nubeEl = $('nube');
   function pad(n, w){ n = String(n); while (n.length < w) n = '0' + n; return n; }
+  function bloqueDe(s){ var n = parseInt(String(s).slice(0,5), 10); return isNaN(n) ? 0 : n; }
   function guardar(){
     try {
       localStorage.setItem(K_SET, JSON.stringify(usadas));
       localStorage.setItem(K_CNT, String(contador));
     } catch(e) {}
   }
-  function nueva(){
+  function estadoNube(txt){ if (nubeEl) nubeEl.textContent = txt; }
+  function ordenar(){
+    usadas.sort(function(a, b){
+      var d = bloqueDe(b) - bloqueDe(a);
+      if (d !== 0) return d;
+      return a < b ? 1 : (a > b ? -1 : 0);
+    });
+  }
+  function crearConBloque(bloque){
     var letras = 'abcdefghijklmnopqrstuvwxyz';
     var s, intentos = 0;
     do {
-      var bloque = pad(contador, 5);
       var digs = '';
       for (var i = 0; i < 10; i++) digs += Math.floor(Math.random() * 10);
-      s = bloque + '-' + digs + letras[Math.floor(Math.random() * 26)];
+      s = pad(bloque, 5) + '-' + digs + letras[Math.floor(Math.random() * 26)];
       intentos++;
     } while (set.has(s) && intentos < 50);
-    contador++;
+    if (bloque >= contador) contador = bloque + 1;
     set.add(s); usadas.unshift(s);
-    guardar();
-    pintar(s);
+    ordenar(); guardar(); pintar(s);
+    if (nube) {
+      estadoNube('☁️ Guardando en tu cuenta…');
+      nube.guardarSerie(s, bloque).then(function(){
+        estadoNube('☁️ Sincronizado en tu cuenta');
+      }).catch(function(){
+        estadoNube('⚠️ Sin conexión con la nube: quedó guardada en este navegador');
+      });
+    }
+  }
+  function nueva(){
+    if (nube) {
+      estadoNube('☁️ Reservando número en tu cuenta…');
+      nube.siguienteBloque().then(function(b){
+        crearConBloque(b);
+      }).catch(function(){
+        estadoNube('⚠️ Sin conexión con la nube: se generó solo en este navegador');
+        crearConBloque(contador);
+      });
+    } else {
+      crearConBloque(contador);
+    }
   }
   function pintar(ultima){
     if (ultima) { serieEl.textContent = ultima; serieEl.classList.remove('vacio'); }
@@ -125,15 +155,43 @@ body.bloqueado .wrap{visibility:hidden}
   });
   $('borrar').addEventListener('click', function(){
     if (!usadas.length) return;
-    if (confirm('¿Borrar el historial de series usadas? Después podrían repetirse.')) {
-      usadas = []; set = new Set(); guardar();
-      serieEl.textContent = '— — — — —'; serieEl.classList.add('vacio');
-      pintar(null);
+    if (confirm('¿Borrar el historial de series usadas? Se borra de tu cuenta y de este navegador. Después podrían repetirse.')) {
+      var hecho = function(){
+        usadas = []; set = new Set(); guardar();
+        serieEl.textContent = '— — — — —'; serieEl.classList.add('vacio');
+        pintar(null);
+      };
+      if (nube) {
+        estadoNube('☁️ Borrando de tu cuenta…');
+        nube.borrarTodas().then(function(){ estadoNube('☁️ Sincronizado en tu cuenta'); hecho(); })
+        .catch(function(){ estadoNube('⚠️ No se pudo borrar en la nube'); });
+      } else { hecho(); }
     }
   });
   if (usadas.length) { serieEl.textContent = usadas[0]; serieEl.classList.remove('vacio'); }
-  pintar(null);
+  ordenar(); pintar(null);
   if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function(){}); }
+  // Puente para el script de Firebase
+  window.__series = {
+    estadoNube: estadoNube,
+    locales: function(){ return usadas.slice(); },
+    contadorLocal: function(){ return contador; },
+    conectarNube: function(impl, listaNube, sigNube){
+      nube = impl;
+      var cambio = false;
+      (listaNube || []).forEach(function(s){
+        if (!set.has(s)) { set.add(s); usadas.push(s); cambio = true; }
+      });
+      var maxB = 0;
+      usadas.forEach(function(s){ var b = bloqueDe(s); if (b > maxB) maxB = b; });
+      if (typeof sigNube === 'number' && sigNube > contador) contador = sigNube;
+      if (maxB >= contador) contador = maxB + 1;
+      ordenar(); guardar();
+      if (usadas.length) { serieEl.textContent = usadas[0]; serieEl.classList.remove('vacio'); }
+      pintar(null);
+      return cambio;
+    }
+  };
 })();
 </script>
 <div id="gate"><div class="card">
@@ -141,11 +199,12 @@ body.bloqueado .wrap{visibility:hidden}
 <p>Esta página es solo para su dueño. Entra con tu cuenta de Google.</p>
 <button id="entrar" type="button">Entrar con Google</button>
 <div class="err" id="gateErr"></div>
-<div style="color:#5b6480;font-size:11px;margin-top:10px">v1.2.7</div>
+<div style="color:#5b6480;font-size:11px;margin-top:10px">v1.2.8</div>
 </div></div>
 <button id="salir" type="button">Salir</button>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script>
 (function(){
   var PERMITIDO = "jdss07@outlook.fr";
@@ -162,11 +221,70 @@ body.bloqueado .wrap{visibility:hidden}
   var err = document.getElementById('gateErr');
   var salir = document.getElementById('salir');
   document.body.classList.add('bloqueado');
+  var syncListo = false;
+  function iniciarSync(user){
+    if (syncListo) return; syncListo = true;
+    var S = window.__series;
+    if (!S) return;
+    S.estadoNube('☁️ Conectando con tu cuenta…');
+    var db = firebase.firestore();
+    var base = db.collection('generadorSeries').doc(user.uid);
+    var col = base.collection('usadas');
+    function bloqueDe(s){ var n = parseInt(String(s).slice(0,5), 10); return isNaN(n) ? 0 : n; }
+    var impl = {
+      siguienteBloque: function(){
+        return db.runTransaction(function(tx){
+          return tx.get(base).then(function(doc){
+            var sig = (doc.exists && typeof doc.data().sig === 'number') ? doc.data().sig : S.contadorLocal();
+            tx.set(base, {sig: sig + 1}, {merge: true});
+            return sig;
+          });
+        });
+      },
+      guardarSerie: function(s, bloque){
+        return col.doc(s).set({b: bloque, t: firebase.firestore.FieldValue.serverTimestamp()});
+      },
+      borrarTodas: function(){
+        return col.get().then(function(snap){
+          var lotes = [], lote = db.batch(), n = 0;
+          snap.forEach(function(d){
+            lote.delete(d.ref); n++;
+            if (n === 400) { lotes.push(lote.commit()); lote = db.batch(); n = 0; }
+          });
+          if (n > 0) lotes.push(lote.commit());
+          return Promise.all(lotes);
+        });
+      }
+    };
+    col.get().then(function(snap){
+      var listaNube = [];
+      snap.forEach(function(d){ listaNube.push(d.id); });
+      // Sube a la nube las que este navegador tenga y la nube no
+      var enNube = new Set(listaNube);
+      var lote = db.batch(), n = 0, promesas = [];
+      S.locales().forEach(function(s){
+        if (!enNube.has(s)) {
+          lote.set(col.doc(s), {b: bloqueDe(s), t: firebase.firestore.FieldValue.serverTimestamp()});
+          n++;
+          if (n === 400) { promesas.push(lote.commit()); lote = db.batch(); n = 0; }
+        }
+      });
+      if (n > 0) promesas.push(lote.commit());
+      return Promise.all(promesas).then(function(){ return base.get(); }).then(function(doc){
+        var sig = (doc.exists && typeof doc.data().sig === 'number') ? doc.data().sig : null;
+        S.conectarNube(impl, listaNube, sig);
+        S.estadoNube('☁️ Sincronizado en tu cuenta');
+      });
+    }).catch(function(e){
+      S.estadoNube('⚠️ La nube no respondió (' + ((e && e.code) || 'error') + '): se usa solo este navegador');
+    });
+  }
   auth.onAuthStateChanged(function(user){
     if (user && user.email === PERMITIDO) {
       gate.style.display = 'none';
       salir.style.display = 'block';
       document.body.classList.remove('bloqueado');
+      iniciarSync(user);
     } else {
       if (user) { err.textContent = "La cuenta " + user.email + " no tiene acceso."; auth.signOut(); }
       gate.style.display = 'flex';
