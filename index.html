@@ -168,6 +168,17 @@
 <meta name="theme-color" content="#0b0f1a">
 <link rel="manifest" href="app.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+
+<style>
+#gate{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#0f1220;color:#e8ebf5;font-family:system-ui,sans-serif;padding:20px}
+#gate .card{max-width:360px;width:100%;text-align:center;background:#171b2e;border:1px solid #2a3050;border-radius:16px;padding:28px 22px}
+#gate h1{font-size:20px;margin:0 0 8px}
+#gate p{color:#9aa3bd;font-size:14px;margin:0 0 18px}
+#gate button{background:#fff;color:#1f2430;border:0;border-radius:10px;padding:12px 18px;font-size:15px;font-weight:600;cursor:pointer;width:100%}
+#gate .err{color:#ff8a8a;font-size:13px;min-height:18px;margin-top:12px}
+#salir{position:fixed;left:10px;bottom:8px;z-index:60;background:#171b2e;color:#9aa3bd;border:1px solid #2a3050;border-radius:8px;padding:4px 10px;font:12px system-ui,sans-serif;cursor:pointer;display:none}
+body.bloqueado .wrap{visibility:hidden}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -505,7 +516,59 @@
   generate(10);
 })();
 </script>
-<div style="position:fixed;right:10px;bottom:8px;font:12px/1.4 system-ui,sans-serif;color:#8b93a7;opacity:.85;z-index:50">v1.0.0</div>
+<div style="position:fixed;right:10px;bottom:8px;font:12px/1.4 system-ui,sans-serif;color:#8b93a7;opacity:.85;z-index:50">v1.1.0</div>
 <script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){})}</script>
+
+<div id="gate"><div class="card">
+<h1>🔒 Acceso privado</h1>
+<p>Esta página es solo para su dueño. Entra con tu cuenta de Google.</p>
+<button id="entrar" type="button">Entrar con Google</button>
+<div class="err" id="gateErr"></div>
+</div></div>
+<button id="salir" type="button">Salir</button>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script>
+(function(){
+  var PERMITIDO = "jdss07@outlook.fr";
+  firebase.initializeApp({
+    apiKey: "AIzaSyDDE9nO4KvIMLqHYXssbcHpbyVSfIbNC3k",
+    authDomain: "paginas-privadas.firebaseapp.com",
+    projectId: "paginas-privadas",
+    storageBucket: "paginas-privadas.firebasestorage.app",
+    messagingSenderId: "471423918777",
+    appId: "1:471423918777:web:0f53de3bc0f4b7ec43b168"
+  });
+  var auth = firebase.auth();
+  var gate = document.getElementById('gate');
+  var err = document.getElementById('gateErr');
+  var salir = document.getElementById('salir');
+  document.body.classList.add('bloqueado');
+  auth.onAuthStateChanged(function(user){
+    if (user && user.email === PERMITIDO) {
+      gate.style.display = 'none';
+      salir.style.display = 'block';
+      document.body.classList.remove('bloqueado');
+    } else {
+      if (user) { err.textContent = "La cuenta " + user.email + " no tiene acceso."; auth.signOut(); }
+      gate.style.display = 'flex';
+      salir.style.display = 'none';
+      document.body.classList.add('bloqueado');
+    }
+  });
+  document.getElementById('entrar').addEventListener('click', function(){
+    err.textContent = "";
+    var prov = new firebase.auth.GoogleAuthProvider();
+    auth.signInWithPopup(prov).catch(function(e){
+      if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) {
+        auth.signInWithRedirect(prov);
+      } else if (e && e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') {
+        err.textContent = "No se pudo entrar. Intenta de nuevo.";
+      }
+    });
+  });
+  salir.addEventListener('click', function(){ auth.signOut(); });
+})();
+</script>
 </body>
 </html>
