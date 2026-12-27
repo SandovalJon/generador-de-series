@@ -56,7 +56,7 @@ body.bloqueado .wrap{visibility:hidden}
 <ul id="lista"></ul>
 </div>
 <div class="toast" id="toast">Copiado</div>
-<div style="position:fixed;right:10px;bottom:8px;font:12px/1.4 system-ui,sans-serif;color:#8b93a7;opacity:.85;z-index:50">v1.2.1</div>
+<div style="position:fixed;right:10px;bottom:8px;font:12px/1.4 system-ui,sans-serif;color:#8b93a7;opacity:.85;z-index:50">v1.2.2</div>
 <script>
 (function(){
   var K_SET = 'series_usadas_v1', K_CNT = 'series_contador_v1';
@@ -143,6 +143,49 @@ body.bloqueado .wrap{visibility:hidden}
 </div></div>
 <button id="salir" type="button">Salir</button>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script>
+(function(){
+  var PERMITIDO = "jdss07@outlook.fr";
+  firebase.initializeApp({
+    apiKey: "AIzaSyDDE9nO4KvIMLqHYXssbcHpbyVSfIbNC3k",
+    authDomain: "paginas-privadas.firebaseapp.com",
+    projectId: "paginas-privadas",
+    storageBucket: "paginas-privadas.firebasestorage.app",
+    messagingSenderId: "471423918777",
+    appId: "1:471423918777:web:0f53de3bc0f4b7ec43b168"
+  });
+  var auth = firebase.auth();
+  var gate = document.getElementById('gate');
+  var err = document.getElementById('gateErr');
+  var salir = document.getElementById('salir');
+  document.body.classList.add('bloqueado');
+  auth.getRedirectResult().catch(function(e){
+    if (e && e.code) err.textContent = "Google devolvio un error (" + e.code + "). Intenta de nuevo.";
+  });
+  auth.onAuthStateChanged(function(user){
+    if (user && user.email === PERMITIDO) {
+      gate.style.display = 'none';
+      salir.style.display = 'block';
+      document.body.classList.remove('bloqueado');
+    } else {
+      if (user) { err.textContent = "La cuenta " + user.email + " no tiene acceso."; auth.signOut(); }
+      gate.style.display = 'flex';
+      salir.style.display = 'none';
+      document.body.classList.add('bloqueado');
+    }
+  });
+  document.getElementById('entrar').addEventListener('click', function(){
+    err.textContent = "";
+    var prov = new firebase.auth.GoogleAuthProvider();
+    prov.setCustomParameters({prompt: 'select_account'});
+    auth.signInWithRedirect(prov).catch(function(e){
+      err.textContent = "No se pudo entrar (" + (e && e.code ? e.code : 'error') + "). Intenta de nuevo.";
+    });
+  });
+  salir.addEventListener('click', function(){ auth.signOut(); });
+})();
+</script>
 
 </body>
 </html>
