@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Generador de Números de Serie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eceeeb;
+    --bg2:#e2e5e0;
+    --panel:#ffffff;
+    --panel2:#f6f7f5;
+    --ink:#101312;
+    --muted:#6b736e;
+    --line:#d8dcd6;
+    --line-strong:#101312;
+    --accent:#ff4d00;
+    --accent-ink:#ffffff;
+    --accent-soft:#fff0e8;
+    --ok:#0a7a42;
+    --chip:#101312;
+    --chip-ink:#f5f5f2;
+    --shadow:0 18px 40px rgba(16,19,18,.10), 0 2px 8px rgba(16,19,18,.06);
+    --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0c0e0d;
+      --bg2:#111413;
+      --panel:#171a18;
+      --panel2:#1d211f;
+      --ink:#f2f3f0;
+      --muted:#9aa39c;
+      --line:#2a2f2c;
+      --line-strong:#f2f3f0;
+      --accent:#ff5c1a;
+      --accent-soft:#2b1a12;
+      --chip:#f2f3f0;
+      --chip-ink:#101312;
+      --shadow:0 18px 40px rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    font-family:"Manrope", system-ui, -apple-system, Segoe UI, sans-serif;
+    background:
+      radial-gradient(900px 500px at 85% -10%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%),
+      linear-gradient(180deg, var(--bg), var(--bg2));
+    color:var(--ink);
+    padding-bottom:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    min-height:100vh;
+  }
+  button, [role="button"], select, summary, input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
+  .wrap{max-width:980px;margin:0 auto;padding:20px 16px 40px}
+  @media(min-width:720px){.wrap{padding:32px 24px 56px}}
+
+  /* Header */
+  .top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+  h1{font-size:clamp(28px,5vw,44px);line-height:.95;letter-spacing:-.03em;margin:0;font-weight:800;max-width:560px}
+  h1 em{font-style:normal;color:var(--accent)}
+  .lead{color:var(--muted);font-size:15px;line-height:1.5;max-width:520px;margin:10px 0 0}
+  .live-badge{display:inline-flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:700;white-space:nowrap}
+  .dot{width:9px;height:9px;border-radius:50%;background:#b9beb9;flex:none}
+  .dot.on{background:var(--accent);box-shadow:0 0 0 5px color-mix(in srgb, var(--accent) 20%, transparent);animation:pulse 1s infinite}
+  @keyframes pulse{50%{transform:scale(1.25)}}
+  @media (prefers-reduced-motion: reduce){.dot.on{animation:none}}
+
+  /* Format diagram */
+  .format-card{background:var(--ink);color:var(--bg);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);overflow:hidden}
+  @media (prefers-color-scheme: dark){.format-card{background:#f2f3f0;color:#101312}}
+  .format-label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.65;font-weight:800;margin-bottom:12px}
+  .format-row{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;font-family:"IBM Plex Mono", monospace}
+  .seg{background:rgba(127,127,127,.14);border:1px dashed rgba(127,127,127,.45);border-radius:12px;padding:12px 14px;text-align:center}
+  .seg b{display:block;font-size:clamp(20px,4.5vw,32px);letter-spacing:.04em;line-height:1}
+  .seg span{display:block;margin-top:7px;font-family:"Manrope",sans-serif;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;font-weight:700}
+  .seg.accent-seg{background:var(--accent);border-color:transparent;color:#fff}
+  .seg.accent-seg span{opacity:.85}
+  .dash{align-self:center;font-size:28px;font-weight:700;opacity:.5;padding:0 2px}
+
+  /* Latest */
+  .latest{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+  .latest-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .latest-head p{margin:0;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:800}
+  .counter{font-family:"IBM Plex Mono",monospace;font-size:13px;background:var(--panel2);border:1px solid var(--line);padding:6px 10px;border-radius:999px;font-weight:600}
+  .counter strong{color:var(--accent)}
+  #heroSerial{
+    width:100%;margin-top:14px;background:var(--panel2);border:1.5px solid var(--line-strong);border-radius:14px;
+    padding:18px 14px;font-family:"IBM Plex Mono",monospace;font-size:clamp(22px,6vw,40px);font-weight:700;letter-spacing:.03em;
+    text-align:center;cursor:pointer;color:var(--ink);word-break:break-all;line-height:1.15;transition:.15s;
+  }
+  #heroSerial:hover{border-color:var(--accent);color:var(--accent)}
+  #heroSerial:active{transform:scale(.99)}
+  .hero-hint{text-align:center;color:var(--muted);font-size:13px;margin:9px 0 0}
+
+  /* Controls */
+  .controls{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+  .grid{display:grid;gap:18px}
+  @media(min-width:720px){.grid{grid-template-columns:1fr 1fr 1fr}}
+  .field label,.field .flabel{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:800;color:var(--muted);margin-bottom:9px}
+  .segmented{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px}
+  .segmented button{flex:1;border:0;background:transparent;border-radius:999px;padding:9px 10px;font:inherit;font-weight:800;font-size:14px;cursor:pointer;color:var(--muted);min-height:40px}
+  .segmented button[aria-pressed="true"]{background:var(--chip);color:var(--chip-ink)}
+  .pills{display:flex;flex-wrap:wrap;gap:7px}
+  .pills button{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;min-height:40px;font-family:"IBM Plex Mono",monospace}
+  .pills button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+  .num-input{width:100%;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:12px;padding:10px 12px;font-family:"IBM Plex Mono",monospace;font-size:16px;font-weight:600}
+  .num-input:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .range-row{display:flex;align-items:center;gap:12px}
+  input[type="range"]{flex:1;accent-color:var(--accent);min-height:36px}
+  .range-val{font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:700;background:var(--accent-soft);color:var(--accent);padding:6px 9px;border-radius:8px;white-space:nowrap}
+  .start-row{display:flex;gap:8px}
+  .start-row .num-input{flex:1}
+  .mini-btn{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:0 14px;font:inherit;font-weight:800;font-size:13px;cursor:pointer;color:var(--ink);white-space:nowrap}
+
+  .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+  .btn{border:0;border-radius:999px;padding:12px 20px;font:inherit;font-weight:800;font-size:15px;cursor:pointer;min-height:48px;display:inline-flex;align-items:center;gap:9px;justify-content:center}
+  .btn:active{transform:scale(.98)}
+  .btn-primary{background:var(--accent);color:#fff;flex:1 1 170px;box-shadow:0 10px 24px color-mix(in srgb, var(--accent) 35%, transparent)}
+  .btn-infinite{background:var(--ink);color:var(--bg);flex:1 1 170px}
+  @media (prefers-color-scheme: dark){.btn-infinite{background:#f2f3f0;color:#101312}}
+  .btn-infinite.running{background:#b91c1c;color:#fff}
+  .btn-ghost{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .icon{width:18px;height:18px;flex:none}
+
+  /* List */
+  .list-card{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+  .list-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--panel2)}
+  .list-head h2{margin:0;font-size:15px;letter-spacing:-.01em}
+  .list-head h2 span{color:var(--muted);font-weight:600;font-size:13px}
+  .list-tools{display:flex;gap:8px;flex-wrap:wrap}
+  .tool-btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;min-height:38px}
+  .tool-btn:hover{border-color:var(--ink)}
+  #list{max-height:520px;overflow:auto;overscroll-behavior:contain}
+  .empty{padding:36px 20px;text-align:center;color:var(--muted)}
+  .empty strong{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}
+  .row{display:flex;align-items:center;gap:12px;padding:11px 18px;border-bottom:1px solid var(--line);cursor:pointer;background:transparent;width:100%;border-left:0;border-right:0;border-top:0;text-align:left;font:inherit;color:var(--ink)}
+  .row:hover{background:var(--accent-soft)}
+  .row:last-child{border-bottom:0}
+  .idx{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted);min-width:44px;font-weight:600}
+  .serial{font-family:"IBM Plex Mono",monospace;font-size:clamp(15px,3.8vw,18px);font-weight:600;letter-spacing:.02em;flex:1;word-break:break-all}
+  .copy-tag{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);padding:5px 8px;border-radius:999px;white-space:nowrap;background:var(--panel)}
+  .row:hover .copy-tag{color:var(--accent);border-color:var(--accent)}
+  .row.fresh{animation:flash .5s ease}
+  @keyframes flash{from{background:var(--accent-soft)}to{background:transparent}}
+  @media (prefers-reduced-motion: reduce){.row.fresh{animation:none}}
+  .list-note{padding:10px 18px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);display:none}
+  .list-note.show{display:block}
+
+  /* Toast */
+  #toast{
+    position:fixed;left:50%;transform:translate(-50%,20px);bottom:calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 18px);
+    background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:800;font-size:14px;
+    opacity:0;pointer-events:none;transition:.25s;z-index:50;box-shadow:var(--shadow);max-width:calc(100vw - 32px);text-align:center;
+  }
+  @media (prefers-color-scheme: dark){#toast{background:#f2f3f0;color:#101312}}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  .foot{color:var(--muted);font-size:13px;text-align:center;margin-top:18px;line-height:1.6}
+  kbd{font-family:"IBM Plex Mono",monospace;background:var(--panel);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;font-size:12px}
+</style>
+<meta name="theme-color" content="#0b0f1a">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <h1>Generador de <em>números de serie</em> infinitos</h1>
+      <p class="lead">Genera uno, un lote o déjalo corriendo en modo infinito. Toca cualquier número para copiarlo.</p>
+    </div>
+    <div class="live-badge"><span class="dot" id="liveDot"></span><span id="liveText">Detenido</span></div>
+  </header>
+
+  <section class="format-card" aria-label="Formato del número de serie">
+    <div class="format-label">Formato fijo</div>
+    <div class="format-row">
+      <div class="seg"><b>00009</b><span>5 dígitos</span></div>
+      <div class="dash">–</div>
+      <div class="seg"><b>2104910780</b><span>10 dígitos</span></div>
+      <div class="seg accent-seg"><b>a</b><span>1 letra minúscula</span></div>
+    </div>
+  </section>
+
+  <section class="latest" aria-label="Último número generado">
+    <div class="latest-head">
+      <p>Último generado</p>
+      <div class="counter">Total: <strong id="totalCount">0</strong></div>
+    </div>
+    <button id="heroSerial" type="button" title="Copiar este número">— — — — —</button>
+    <p class="hero-hint">Toca el número para copiarlo</p>
+  </section>
+
+  <section class="controls" aria-label="Controles">
+    <div class="grid">
+      <div class="field">
+        <span class="flabel" id="modeLabel">Primer bloque</span>
+        <div class="segmented" role="group" aria-labelledby="modeLabel">
+          <button type="button" id="modeSeq" aria-pressed="true">Secuencial</button>
+          <button type="button" id="modeRand" aria-pressed="false">Aleatorio</button>
+        </div>
+        <div style="height:10px"></div>
+        <label for="startInput">Empieza en</label>
+        <div class="start-row">
+          <input class="num-input" id="startInput" type="number" min="0" max="99999" step="1" value="0" inputmode="numeric">
+          <button class="mini-btn" type="button" id="applyStart">Aplicar</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="flabel">Cantidad por lote</span>
+        <div class="pills" id="batchPills" role="group" aria-label="Cantidad por lote">
+          <button type="button" data-n="1">1</button>
+          <button type="button" data-n="10" aria-pressed="true">10</button>
+          <button type="button" data-n="25">25</button>
+          <button type="button" data-n="50">50</button>
+          <button type="button" data-n="100">100</button>
+        </div>
+        <div style="height:10px"></div>
+        <label for="customQty">Cantidad personalizada</label>
+        <input class="num-input" id="customQty" type="number" min="1" max="10000" step="1" placeholder="Ej. 250" inputmode="numeric">
+      </div>
+
+      <div class="field">
+        <label for="speedRange">Velocidad · modo infinito</label>
+        <div class="range-row">
+          <input type="range" id="speedRange" min="1" max="4" step="1" value="2">
+          <span class="range-val" id="speedVal">Normal</span>
+        </div>
+        <p style="margin:8px 0 0;color:var(--muted);font-size:13px;line-height:1.5">En modo infinito se generan sin parar hasta que lo pauses. La lista en pantalla muestra los más recientes; copiar y descargar incluye <b>todos</b>.</p>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" type="button" id="btnGenerate">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        Generar lote
+      </button>
+      <button class="btn btn-infinite" type="button" id="btnInfinite" aria-pressed="false">
+        <svg class="icon" id="infIconPlay" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        <svg class="icon" id="infIconPause" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+        <span id="infLabel">Modo infinito</span>
+      </button>
+      <button class="btn btn-ghost" type="button" id="btnCopyAll">Copiar todos</button>
+      <button class="btn btn-ghost" type="button" id="btnDownload">Descargar .txt</button>
+    </div>
+  </section>
+
+  <section class="list-card" aria-label="Números generados">
+    <div class="list-head">
+      <h2>Generados <span id="listSub">· todavía ninguno</span></h2>
+      <div class="list-tools">
+        <button class="tool-btn" type="button" id="btnClear">Limpiar lista</button>
+      </div>
+    </div>
+    <div id="list">
+      <div class="empty" id="emptyState"><strong>Sin números todavía</strong> Pulsa «Generar lote» o activa el modo infinito.</div>
+    </div>
+    <div class="list-note" id="listNote"></div>
+  </section>
+
+  <p class="foot">Atajo: <kbd>Espacio</kbd> genera un lote · <kbd>I</kbd> activa / pausa el infinito<br>El segundo bloque y la letra final siempre son aleatorios.</p>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  "use strict";
+  var LETTERS = "abcdefghijklmnopqrstuvwxyz";
+  var serials = [];           // todos los generados, en orden
+  var seqNext = 0;            // siguiente valor secuencial
+  var mode = "seq";           // "seq" | "rand"
+  var batchSize = 10;
+  var running = false;
+  var timer = null;
+  var MAX_DOM = 600;          // filas máximas visibles (el resto queda en memoria)
+
+  var $ = function(id){ return document.getElementById(id); };
+  var hero = $("heroSerial"), totalEl = $("totalCount"), listEl = $("list"),
+      emptyEl = $("emptyState"), listSub = $("listSub"), listNote = $("listNote"),
+      toastEl = $("toast"), liveDot = $("liveDot"), liveText = $("liveText"),
+      btnInfinite = $("btnInfinite"), infLabel = $("infLabel"),
+      infPlay = $("infIconPlay"), infPause = $("infIconPause");
+
+  // Aleatorio con crypto cuando está disponible
+  function randInt(maxExclusive){
+    if (window.crypto && crypto.getRandomValues) {
+      var arr = new Uint32Array(1);
+      var limit = Math.floor(4294967296 / maxExclusive) * maxExclusive;
+      var v;
+      do { crypto.getRandomValues(arr); v = arr[0]; } while (v >= limit);
+      return v % maxExclusive;
+    }
+    return Math.floor(Math.random() * maxExclusive);
+  }
+  function pad5(n){ return String(n).padStart(5, "0"); }
+
+  function makeSerial(){
+    var first;
+    if (mode === "seq") {
+      first = seqNext;
+      seqNext = (seqNext + 1) % 100000;
+    } else {
+      first = randInt(100000);
+    }
+    var digits = "";
+    for (var i = 0; i < 10; i++) digits += randInt(10);
+    var letter = LETTERS.charAt(randInt(26));
+    return pad5(first) + "-" + digits + letter;
+  }
+
+  var toastTimer = null;
+  function toast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove("show"); }, 1800);
+  }
+
+  function copyText(text, msg){
+    function done(){ toast(msg || "Copiado"); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+    } else fallback();
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch(e){ toast("No se pudo copiar"); }
+      document.body.removeChild(ta);
+    }
+  }
+
+  function updateMeta(){
+    totalEl.textContent = serials.length.toLocaleString("es-MX");
+    listSub.textContent = serials.length === 0 ? "· todavía ninguno"
+      : "· " + serials.length.toLocaleString("es-MX") + " en total";
+    if (serials.length > MAX_DOM) {
+      listNote.textContent = "Mostrando los " + MAX_DOM + " más recientes en pantalla. Copiar y descargar incluyen los " + serials.length.toLocaleString("es-MX") + " generados.";
+      listNote.classList.add("show");
+    } else {
+      listNote.classList.remove("show");
+    }
+  }
+
+  function appendRows(newOnes, markFresh){
+    if (emptyEl) { emptyEl.remove(); emptyEl = null; }
+    var frag = document.createDocumentFragment();
+    var startIndex = serials.length - newOnes.length;
+    newOnes.forEach(function(s, i){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "row" + (markFresh ? " fresh" : "");
+      b.setAttribute("aria-label", "Copiar " + s);
+      var idx = document.createElement("span"); idx.className = "idx";
+      idx.textContent = "#" + (startIndex + i + 1);
+      var ser = document.createElement("span"); ser.className = "serial"; ser.textContent = s;
+      var tag = document.createElement("span"); tag.className = "copy-tag"; tag.textContent = "Copiar";
+      b.appendChild(idx); b.appendChild(ser); b.appendChild(tag);
+      b.addEventListener("click", function(){ copyText(s, "Copiado: " + s); });
+      frag.appendChild(b);
+    });
+    listEl.appendChild(frag);
+    // Recorta el DOM dejando solo las filas recientes
+    while (listEl.children.length > MAX_DOM) listEl.removeChild(listEl.firstChild);
+    listEl.scrollTop = listEl.scrollHeight;
+  }
+
+  function generate(n, markFresh){
+    if (n < 1) return;
+    var out = [];
+    for (var i = 0; i < n; i++) { var s = makeSerial(); serials.push(s); out.push(s); }
+    hero.textContent = out[out.length - 1];
+    appendRows(out, markFresh !== false);
+    updateMeta();
+  }
+
+  // --- Controles ---
+  $("btnGenerate").addEventListener("click", function(){
+    var custom = parseInt($("customQty").value, 10);
+    var n = (!isNaN(custom) && custom > 0) ? Math.min(custom, 10000) : batchSize;
+    generate(n);
+    toast(n === 1 ? "1 número generado" : n.toLocaleString("es-MX") + " números generados");
+  });
+
+  $("batchPills").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-n]"); if (!b) return;
+    batchSize = parseInt(b.getAttribute("data-n"), 10);
+    $("customQty").value = "";
+    Array.prototype.forEach.call($("batchPills").querySelectorAll("button"), function(x){
+      if (x === b) x.setAttribute("aria-pressed", "true"); else x.removeAttribute("aria-pressed");
+    });
+  });
+  $("customQty").addEventListener("input", function(){
+    if (this.value) Array.prototype.forEach.call($("batchPills").querySelectorAll("button"), function(x){ x.removeAttribute("aria-pressed"); });
+  });
+
+  function setMode(m){
+    mode = m;
+    $("modeSeq").setAttribute("aria-pressed", m === "seq" ? "true" : "false");
+    $("modeRand").setAttribute("aria-pressed", m === "rand" ? "true" : "false");
+    $("startInput").disabled = (m !== "seq");
+    $("applyStart").disabled = (m !== "seq");
+  }
+  $("modeSeq").addEventListener("click", function(){ setMode("seq"); });
+  $("modeRand").addEventListener("click", function(){ setMode("rand"); });
+
+  function applyStart(){
+    var v = parseInt($("startInput").value, 10);
+    if (isNaN(v)) { toast("Escribe un número entre 0 y 99999"); return; }
+    seqNext = ((v % 100000) + 100000) % 100000;
+    $("startInput").value = seqNext;
+    toast("La secuencia sigue desde " + pad5(seqNext));
+  }
+  $("applyStart").addEventListener("click", applyStart);
+  $("startInput").addEventListener("change", applyStart);
+
+  // Velocidad: nivel -> [lote por tick, ms]
+  var SPEEDS = { 1:["Lento", 2, 220], 2:["Normal", 10, 160], 3:["Rápido", 35, 120], 4:["Turbo", 100, 90] };
+  function currentSpeed(){ return SPEEDS[$("speedRange").value] || SPEEDS[2]; }
+  $("speedRange").addEventListener("input", function(){
+    $("speedVal").textContent = currentSpeed()[0];
+    if (running) { stopInfinite(); startInfinite(true); }
+  });
+
+  function startInfinite(silent){
+    var sp = currentSpeed();
+    running = true;
+    timer = setInterval(function(){ generate(sp[1], false); }, sp[2]);
+    btnInfinite.classList.add("running");
+    btnInfinite.setAttribute("aria-pressed", "true");
+    infLabel.textContent = "Pausar infinito";
+    infPlay.style.display = "none"; infPause.style.display = "";
+    liveDot.classList.add("on"); liveText.textContent = "Generando · " + sp[0];
+    if (!silent) toast("Modo infinito activado");
+  }
+  function stopInfinite(){
+    running = false;
+    if (timer) clearInterval(timer); timer = null;
+    btnInfinite.classList.remove("running");
+    btnInfinite.setAttribute("aria-pressed", "false");
+    infLabel.textContent = "Modo infinito";
+    infPlay.style.display = ""; infPause.style.display = "none";
+    liveDot.classList.remove("on"); liveText.textContent = "Detenido";
+  }
+  btnInfinite.addEventListener("click", function(){
+    if (running) { stopInfinite(); toast("Modo infinito pausado · " + serials.length.toLocaleString("es-MX") + " en total"); }
+    else startInfinite();
+  });
+
+  hero.addEventListener("click", function(){
+    if (serials.length === 0) { toast("Genera un número primero"); return; }
+    copyText(hero.textContent, "Copiado: " + hero.textContent);
+  });
+
+  $("btnCopyAll").addEventListener("click", function(){
+    if (serials.length === 0) { toast("Todavía no hay números"); return; }
+    copyText(serials.join("\n"), serials.length.toLocaleString("es-MX") + " números copiados");
+  });
+
+  $("btnDownload").addEventListener("click", function(){
+    if (serials.length === 0) { toast("Todavía no hay números"); return; }
+    var blob = new Blob([serials.join("\n") + "\n"], { type: "text/plain;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "numeros-de-serie.txt";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 800);
+    toast("Archivo descargado con " + serials.length.toLocaleString("es-MX") + " números");
+  });
+
+  $("btnClear").addEventListener("click", function(){
+    stopInfinite();
+    serials = [];
+    listEl.innerHTML = "";
+    var d = document.createElement("div");
+    d.className = "empty"; d.id = "emptyState";
+    d.innerHTML = "<strong>Lista limpia</strong> Pulsa «Generar lote» o activa el modo infinito.";
+    listEl.appendChild(d); emptyEl = d;
+    hero.textContent = "— — — — —";
+    updateMeta();
+    toast("Lista limpia");
+  });
+
+  document.addEventListener("keydown", function(e){
+    var tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (e.code === "Space") { e.preventDefault(); generate(batchSize); }
+    else if (e.key === "i" || e.key === "I") { running ? stopInfinite() : startInfinite(); }
+  });
+
+  document.addEventListener("visibilitychange", function(){
+    // Evita ráfagas al volver a la pestaña: el intervalo se reanuda solo.
+  });
+
+  // Arranque: un primer lote para que la página no abra vacía
+  generate(10);
+})();
+</script>
+<div style="position:fixed;right:10px;bottom:8px;font:12px/1.4 system-ui,sans-serif;color:#8b93a7;opacity:.85;z-index:50">v1.0.0</div>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){})}</script>
+</body>
+</html>
